@@ -142,6 +142,28 @@ class LeftEarDetector:
                     n_persons=len(ps))
 
 
+def _nms(boxes, scores, iou: float):
+    """Non-maximum suppression: torchvision's if installed, else a plain version (same result, fine for the few
+    dozen candidates left after the confidence threshold). On a Jetson, torchvision usually has to be compiled."""
+    try:
+        from torchvision.ops import nms
+        return nms(boxes, scores, iou)
+    except ImportError:
+        import torch
+    order = scores.argsort(descending=True)
+    b = boxes[order]
+    area = (b[:, 2] - b[:, 0]) * (b[:, 3] - b[:, 1])
+    lt = torch.maximum(b[:, None, :2], b[None, :, :2])
+    rb = torch.minimum(b[:, None, 2:], b[None, :, 2:])
+    inter = (rb - lt).clamp(min=0).prod(2)
+    over = (inter / (area[:, None] + area[None, :] - inter)) > iou
+    keep = torch.ones(len(b), dtype=torch.bool, device=b.device)
+    for i in range(len(b)):                    # greedy, highest score first
+        if keep[i]:
+            keep[i + 1:] &= ~over[i, i + 1:]
+    return order[keep]
+
+
 class TrtLeftEarDetector:
     """The same detector, but calling a TensorRT engine directly instead of through Ultralytics.
 
@@ -180,7 +202,6 @@ class TrtLeftEarDetector:
     def persons_many(self, grays: list[np.ndarray]) -> list[list[dict]]:
         torch = self.torch
         import torch.nn.functional as F
-        from torchvision.ops import nms
         if len(grays) != self.batch:
             raise ValueError(f"this engine takes exactly {self.batch} images")
         S = self.size
@@ -200,7 +221,7 @@ class TrtLeftEarDetector:
         for i in range(self.batch):
             p = o[i][o[i, :, 4] >= self.CONF]
             xyxy = torch.cat([p[:, :2] - p[:, 2:4] / 2, p[:, :2] + p[:, 2:4] / 2], 1)
-            p = torch.cat([xyxy, p[:, 4:]], 1)[nms(xyxy, p[:, 4], self.IOU)]
+            p = torch.cat([xyxy, p[:, 4:]], 1)[_nms(xyxy, p[:, 4], self.IOU)]
             rows.append(torch.cat([torch.full((len(p), 1), i, device=p.device), p], 1))
         rows = torch.cat(rows).cpu().numpy()                 # the only GPU -> CPU copy
         out = [[] for _ in grays]
