@@ -1,0 +1,22 @@
+# Environment used for ear_feasibility.py (Python 3.11, Windows 11, CUDA GPU)
+#
+#   py -3.11 -m venv .venv
+#   .venv\Scripts\python.exe -m pip install torch==2.11.0 torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cu128
+#   .venv\Scripts\python.exe -m pip install -r requirements.txt
+#   .venv\Scripts\python.exe -m pip install --no-deps earsegmentationai==1.0.0
+#
+# earsegmentationai is installed with --no-deps on purpose: it pins torch<2.0, numpy==1.24.1,
+# opencv-python==4.6.0.66 and pillow==9.3.0, which conflict with a current torch/ultralytics
+# setup (torch<2.0 has no Python 3.11 wheels). The script only needs the libraries below.
+ultralytics==8.4.239
+segmentation-models-pytorch==0.3.4
+albumentations==1.4.24
+psutil
+requests
+tqdm
+
+# TensorRT (added 2026-12-18, optional, only for ear_distance_test.py --fast with a .engine model)
+#   pip install "tensorrt-cu12==10.13.3.9" onnx onnxslim
+#   TensorRT 11.x was not used: this Ultralytics version targets TensorRT 10.
+#   Build (takes 3-10 min): yolo export model=models/yolo26s-pose.pt format=engine imgsz=320 batch=2 half=True device=0
+#   An engine only runs on the GPU + TensorRT version it was built on: rebuild it on the Jetson.

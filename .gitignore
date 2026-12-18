@@ -1,0 +1,25 @@
+# Whitelist: ignore everything at the top level, then allow only what is tracked.
+/*
+!/.gitignore
+!/ear_detection_root/
+!/triangulation/
+!/ear_distance_test.py
+
+# Python environments and caches
+**/.venv/
+**/__pycache__/
+*.pyc
+
+# Data (not tracked for now)
+/ear_detection_root/data/
+/triangulation/data/
+/triangulation/test_holder/
+
+# Outputs
+/ear_detection_root/output/
+/triangulation/output/*
+# ...except the calibration the code loads
+!/triangulation/output/stereo_calib.yaml
+
+# Model weights: downloadable (.pt, .pth), regenerable (.onnx) or machine-specific (.engine)
+/ear_detection_root/models/
